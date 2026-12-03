@@ -255,6 +255,7 @@ CIは実Googleアカウント、本番Supabase、本番秘密情報へ接続し�
 | [許可Googleアカウントの追加・削除](docs/operations/allowed-google-emails.md) | Secret Managerのrotationと本番DBの同期                                                     |
 | [LINE週次レポートの導入ガイド](docs/operations/line-weekly-report.md)        | 段階導入（migration、Terraform、LINE公式アカウント、secret登録）と日常運用                 |
 | [E2Eテストの運用](docs/operations/e2e-tests.md)                              | 使い捨てstackの起動・破棄、CIでの実行                                                      |
+| [脆弱性の自動検知](docs/operations/security-scanning.md)                     | Dependabot、secret scanning、CodeQLの構成と検知後の対応                                    |
 | [予算フォーム変更時の確認](docs/operations/budget-management.md)             | 予算画面（[`specs/13-budget-management.md`](specs/13-budget-management.md)）の手動確認項目 |
 | [はじめてのログインガイド](docs/guides/first-login.md)                       | 招待リンクの受け取りからログイン・グループ参加まで                                         |
 | [Terraformによる本番基盤運用](infra/terraform/README.md)                     | 初回構築、backend、静的検証、secret rotation                                               |
