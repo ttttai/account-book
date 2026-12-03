@@ -1,10 +1,10 @@
 # 本番インフラストラクチャ仕様
 
-状態: 実装承認済み（本番migration自動適用の追加分 review: 2026-10-17-production-migration-cd）
+状態: 実装承認済み（脆弱性自動検知の追加分 review: 2026-12-03-codeql-security-scanning）
 
-バージョン: 0.6.0
+バージョン: 0.7.0
 
-最終更新日: 2026-10-17
+最終更新日: 2026-12-03
 
 ## 1. 目的
 
@@ -46,6 +46,12 @@ LINE週次レポート（[`16-line-weekly-report.md`](16-line-weekly-report.md)�
 - `INF-024`: `scripts/apply-migrations.sh`はmigrationの適用だけを行い、許可Googleアカウント一覧の同期を含まない。ローカルの許可リスト同期は別script `scripts/sync-local-allowed-google-accounts.sh`へ分離し、Docker Composeの`migrations` serviceがmigration成功後にだけ実行する。production CDは許可リストの同期を行わず、`AUTH_ALLOWED_GOOGLE_EMAILS`を受け取らない。本番の同期は`INF-018`の手順だけで行う。
 - `INF-025`: `202610150001_asset_tracking`より後のmigrationファイルは、先頭のコメントに`-- migration-risk: low`または`-- migration-risk: high`を1行だけ宣言する。CIは、宣言が無いファイルと、関数本体・コメント・文字列の外（`do`ブロックはその場で実行されるため、中身も判定の対象に含める）にデータや既存構造を壊しうる文（`drop table`・`drop schema`・`drop column`・`drop type`、`truncate`、`delete from`、`update ... set`、`rename`、`set not null`、列の型変更、`add constraint`等の制約追加）を含むのに`low`と宣言したファイルを拒否する。`high`と宣言した未適用migrationが1件でもある場合、production CDの適用は何も適用せずに失敗し、運用者が事前dump（`NFR-REC-003`）と手動適用を行う。
 - `INF-026`: production CDの適用は、台帳が空なのにmigrationファイルが存在する場合は何も適用せず失敗する（台帳未記録のDBへ全ファイルを再実行しないため）。各ファイルの適用トランザクションには`lock_timeout`（10秒）を設定し、lock待ちで本番の読み書きを長時間止めない。適用後に未適用migrationが残っていないことを確認する。
+
+脆弱性の自動検知（`ci/codeql-security-scanning`）として、次を追加する。
+
+- `INF-027`: GitHubリポジトリの設定で、Dependabot alerts、Dependabot security updates、secret scanning、push protectionを有効にする。これらはGit管理外のリポジトリ設定であり、有効化と状態確認の手順を`docs/operations/security-scanning.md`へ記録する。定期的なversion更新（`.github/dependabot.yml`）とprivate vulnerability reportingは追加しない。Dependabotが作成するPRも、人間が差分を確認して手動でmergeする。
+- `INF-028`: 専用workflow `.github/workflows/codeql.yml`でCodeQLのcode scanningを実行する。対象言語は`javascript-typescript`と`actions`とし、依存のinstallやアプリのbuildを行わずに解析する（`build-mode: none`）。`main`へのpush、`main`向けのpull request、週1回のschedule、手動で実行する。workflowの既定権限は`contents: read`とし、解析jobだけに結果uploadのための`security-events: write`を追加する。それ以外の書き込み権限、secret、GCPの資格情報を参照せず、`pull_request_target`を使わない。外部Actionは完全なcommit SHAへ固定する（`NFR-MNT-009`）。
+- `INF-029`: 検知結果はGitHubのSecurityタブで確認し、確認・修正・却下の手順を`docs/operations/security-scanning.md`へ記録する。未修正の脆弱性の詳細（該当箇所、再現方法、検知されたsecretの値）は公開Issue、PR本文、commit messageへ書かない。
 
 ## 3. 対象構成
 
@@ -343,6 +349,11 @@ LINE週次レポート向け（`INF-019`〜`INF-021`。`AC-INF-001-21`〜`AC-INF
 - `AC-INF-001-32`: `MIGRATION_MODE=production`のscriptは、未適用の`high`宣言ファイルがある場合、台帳が空の場合のどちらも1ファイルも適用せず非0で終了する。適用時は各ファイルへ`lock_timeout`を設定し、適用後に未適用が残らないことを確認する。これらは実DBなしにstubのpsqlで検証でき、ローカルmodeでは`high`宣言ファイルも適用される。
 - `AC-INF-001-33`: `docs/operations/database-changes.md`と`docs/operations/deployment.md`が、自動適用の有効化手順（台帳の一致確認、Session pooler URIのsecret登録、variable設定）、無効時の手動運用、risk宣言の書き方、高risk migrationの事前dumpと手動適用、失敗時の再実行、migrationを含むPRの記載事項を説明する。
 
+脆弱性の自動検知（`INF-027`〜`INF-029`）:
+
+- `AC-INF-001-34`: `.github/workflows/codeql.yml`が、`main`へのpush・`main`向けpull request・週次schedule・手動で起動し、`javascript-typescript`と`actions`を`build-mode: none`で解析する。workflowの既定権限は`contents: read`で、書き込み権限は解析jobの`security-events: write`だけである。secretとGCPの資格情報を参照せず、`pull_request_target`を使わず、外部Actionをすべて完全なcommit SHAへ固定している。architecture testで検証できる。
+- `AC-INF-001-35`: `docs/operations/security-scanning.md`が、Dependabot alerts、Dependabot security updates、secret scanning、push protection、CodeQLの役割、実行できる形の状態確認command、検知後の対応手順（詳細を公開Issueへ書かないこと、PRのmergeは人間が手動で行うこと）を記載し、root `README.md`の運用ドキュメント一覧から参照されている。
+
 ## 10. worktree境界
 
 本変更は専用worktreeと`feat/terraform-cloud-run`ブランチで行う。競合を避けるため、変更を次へ限定する。
@@ -381,3 +392,7 @@ dependency追加、migration番号、共通UI、routeは本変更で予約しな
 ### 10.3 本番migrationの自動適用（`INF-022`〜`INF-026`）
 
 `feat/production-migration-cd`ブランチでは、`.github/workflows/deploy-production.yml`、`scripts/apply-migrations.sh`、`scripts/sync-local-allowed-google-accounts.sh`、`compose.yaml`の`migrations` service、`tests/architecture/production-migration-cd.test.mjs`、`docs/operations/database-changes.md`・`deployment.md`・`allowed-google-emails.md`、root `README.md`の本番構成の説明、本仕様とそのレビューだけを変更する。`R-INF-003`の「DB migration自動適用は追加しない」は本追加分で置き換える。`src/**`、既存の`supabase/migrations/**`、`infra/terraform/**`、`ci.yml`、`package.json`とlockfileは変更しない。本番DBへの適用、GitHub variable・secretの設定は行わない。
+
+### 10.4 脆弱性の自動検知（`INF-027`〜`INF-029`）
+
+`ci/codeql-security-scanning`ブランチでは、`.github/workflows/codeql.yml`、`tests/architecture/security-scanning.test.mjs`、`docs/operations/security-scanning.md`、root `README.md`の運用ドキュメント一覧、本仕様とそのレビューだけを変更する。`src/**`、`supabase/migrations/**`、`infra/terraform/**`、`ci.yml`、`deploy-production.yml`、`package.json`とlockfileは変更しない。`INF-027`のリポジトリ設定はGit管理外であり、本ブランチのmergeとは独立に有効化する。
