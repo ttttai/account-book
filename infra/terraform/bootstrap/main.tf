@@ -64,18 +64,20 @@ resource "google_artifact_registry_repository" "app" {
   format        = "DOCKER"
   labels        = local.common_labels
 
-  cleanup_policy_dry_run = true
+  # production CDは全imageへcommit SHAのtagを付けるため、tagの有無を問わず30日超を実削除する(INF-030)。
+  cleanup_policy_dry_run = false
 
   cleanup_policies {
-    id     = "delete-old-untagged"
+    id     = "delete-old-images"
     action = "DELETE"
 
     condition {
-      tag_state  = "UNTAGGED"
+      tag_state  = "ANY"
       older_than = "2592000s"
     }
   }
 
+  # 保持policyは削除policyより優先され、配信中とrollback用の直近10 versionを残す。
   cleanup_policies {
     id     = "keep-recent-versions"
     action = "KEEP"

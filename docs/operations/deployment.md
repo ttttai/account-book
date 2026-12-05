@@ -90,7 +90,7 @@ Production CDは**container imageの更新と、有効化した場合のmigratio
 
 アプリの不具合時は、動作確認済みの過去のimage digestへ戻す。
 
-1. 過去のProduction CDのlog、またはArtifact Registryから、動作確認済みdigestを特定する。
+1. 過去のProduction CDのlog、またはArtifact Registryから、動作確認済みdigestを特定する。Artifact Registryに残るのは、直近10 versionとpushから30日以内のimageだけである（`INF-030`）。
 2. 権限を持つ運用者が次を実行し、新しいrevisionとして過去imageをdeployする。
 
 ```bash
@@ -103,6 +103,7 @@ gcloud run deploy CLOUD_RUN_SERVICE --project=GCP_PROJECT_ID --region=asia-north
 
 - mutable tag（`latest`など）へ戻してはならない。必ずdigestを指定する。
 - `initial_container_image`を変更したTerraform applyでロールバックしない。
+- 直近10 versionから外れたimageへ戻した場合、そのimageは30日を超えると削除される。ロールバックは一時的な措置とし、修正を新しいimageとしてdeployし直す。
 - **migrationを含む変更はimageだけでは戻せない**。旧コードが新schemaで動くか確認し、必要ならmigration固有の復旧手順（事前dumpからの復元、前方修正migration）を併用する。
 
 ## デプロイの一時停止

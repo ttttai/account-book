@@ -279,7 +279,7 @@ Terraformの固定構成を変更する場合:
 
 ## ロールバック
 
-アプリ不具合時は、Artifact Registryと過去のworkflow記録から動作確認済みimage digestを特定し、deploy identityまたは権限を持つ運用者が`gcloud run deploy --image=<過去digest>`で新しいrevisionとして戻す。`initial_container_image`を変更したTerraform applyではrollbackしない。mutable tagへ戻してはならない。DB migrationを含む変更はimageだけで戻せないため、高risk migration前のmanual dumpとmigration固有の復旧手順に従う。
+アプリ不具合時は、Artifact Registryと過去のworkflow記録から動作確認済みimage digestを特定し、deploy identityまたは権限を持つ運用者が`gcloud run deploy --image=<過去digest>`で新しいrevisionとして戻す。`initial_container_image`を変更したTerraform applyではrollbackしない。mutable tagへ戻してはならない。rollbackに使えるimageは、直近10 versionとpushから30日以内のものに限る（`INF-030`）。直近10 versionから外れたimageへ戻した場合、そのimageは30日を超えると削除されるため、rollbackは一時的な措置とし、修正を新しいimageとしてdeployし直す。DB migrationを含む変更はimageだけで戻せないため、高risk migration前のmanual dumpとmigration固有の復旧手順に従う。
 
 Terraform変更自体を戻す場合もGit revert後に必ずplanを確認する。stateを手動編集しない。state破損時はGCS object versioningから復旧候補を確認し、別保存して内容と世代を検証してから復旧する。
 
@@ -288,7 +288,7 @@ Terraform変更自体を戻す場合もGit revert後に必ずplanを確認する
 - Cloud Runはrequest-based billing、min 0のため、無通信時の常時instance費用を避ける。
 - max 3は費用とSupabase負荷を制限する一方、急な同時利用時には遅延を生じうる。
 - budget alertは通知であり、課金を自動停止しない。
-- Artifact Registry cleanup policyは当初dry-runである。削除対象を確認する別変更なしに実削除へ切り替えない。
+- Artifact Registry cleanup policyは実削除である（`INF-030`）。pushから30日を超えたimageをtagの有無にかかわらず削除し、直近10 versionは常に保持する。保存量を無料枠（0.5GB）付近に保つための設定であり、保持件数や日数を増やすと保存料が増える。
 - GCS state versioningはDBの自動backupではない。DBは仕様どおり高risk migration前のmanual dumpを行う。
 
 ## 静的検証
