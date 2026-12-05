@@ -18,7 +18,7 @@
 
 ## 前提
 
-- `gcloud`にログイン済みで、対象projectのSecret Manager Admin（version追加・無効化）権限を持つ。
+- `gcloud`にログイン済みで、対象projectのSecret Manager Admin（version追加・無効化・破棄）権限を持つ。
 - `terraform`が使え、`infra/terraform/environments/prod`で`terraform init -backend-config=backend.hcl`済みである。
 - Git管理外の`infra/terraform/environments/prod/terraform.tfvars`に`project_id`と現在の`allowed_google_emails_version`が入っている。
 - 本番DBの接続文字列（Supabase DashboardのConnectで取得するSession poolerのURI）を、Git管理外の`.env`へ`PROD_DB_URL=<接続文字列>`として保存済みである（[`database-changes.md`](database-changes.md)と同じ方式）。
@@ -86,15 +86,36 @@ scriptはSecret Managerの指定versionから値を取得して再検証し、ps
 
 ### 5. 旧versionを無効化する
 
-問題がなければ、手順1で表示された`gcloud secrets versions disable`をそのまま実行する。即時削除はしない（問題発生時に戻せるようにするため）。
+問題がなければ、手順1で表示された`gcloud secrets versions disable`をそのまま実行する。即時削除はしない（問題発生時に戻せるようにするため）。破棄は手順6で行う。
 
 ```bash
 gcloud secrets versions disable <旧version> --secret=account-book-allowed-google-emails --project=<GCP project ID>
 ```
 
+### 6. 無効化から7日以上経過した旧versionを破棄する
+
+無効化しただけのversionも課金対象である。Secret Managerの無料枠は合計6 versionのため、戻す必要が無くなった旧versionは破棄する（`INF-031`）。**破棄は取り消せない**。次の2つを確認してから実行する。
+
+- 無効化から7日以上経過し、その間ログインに問題が出ていない。
+- Cloud Runが新versionだけを参照している。次のcommandの出力に、破棄するversion番号が含まれない。
+
+```bash
+gcloud run services describe <Cloud Run service名> --project=<GCP project ID> --region=asia-northeast1 --format="yaml(spec.template.spec.containers[].env)"
+```
+
+```bash
+gcloud secrets versions destroy <旧version> --secret=account-book-allowed-google-emails --project=<GCP project ID>
+```
+
+破棄後、versionの状態を確認する。破棄したversionは`destroyed`と表示され、課金対象から外れる。
+
+```bash
+gcloud secrets versions list account-book-allowed-google-emails --project=<GCP project ID>
+```
+
 ## 戻し方
 
-追加後に問題が出た場合は、tfvarsの`allowed_google_emails_version`を旧番号へ戻してplan → apply し、`sync-db <旧version>`でDBも旧versionへ揃える。旧versionを無効化済みの場合は`gcloud secrets versions enable`で先に有効化する。
+追加後に問題が出た場合は、tfvarsの`allowed_google_emails_version`を旧番号へ戻してplan → apply し、`sync-db <旧version>`でDBも旧versionへ揃える。旧versionを無効化済みの場合は`gcloud secrets versions enable`で先に有効化する。破棄済みのversionへは戻せないため、その場合は同じ内容を新versionとして追加し直す。
 
 ## ローカル開発の場合
 
