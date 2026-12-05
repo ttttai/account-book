@@ -252,6 +252,7 @@ gcloud secrets versions add account-book-notifier-database-url --data-file=-
 
 - Channel access tokenはLINE Developersで再発行し、Secret Managerへ新version追加 → `line_weekly_report.channel_access_token_version`を更新してplan → apply → 旧tokenを失効。
 - `line_notifier`のpasswordは`\password line_notifier`で変更し、`account-book-notifier-database-url`へ新versionを追加して`line_weekly_report.notifier_database_url_version`を更新する。
+- 置き換えた旧versionは無効化し、無効化から7日以上経過してから破棄する（`INF-031`）。確認と破棄のcommandは[`allowed-google-emails.md`](allowed-google-emails.md)の手順6と同じで、`--secret`を対象のsecret名へ読み替える。
 
 ## 制約
 

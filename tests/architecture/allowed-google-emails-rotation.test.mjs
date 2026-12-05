@@ -117,6 +117,20 @@ test("rotation scriptは実行可能で、runbookと運用資料から参照さ�
   assert.match(runbook, /rotate-allowed-google-emails\.sh sync-db/);
   assert.match(runbook, /terraform plan/);
   assert.match(runbook, /gcloud secrets versions disable/);
+  // 無効化だけでは課金が続くため、待機後の破棄手順と取り消せない旨を必須にする(INF-031)
+  assert.match(runbook, /gcloud secrets versions destroy/);
+  assert.match(runbook, /7日以上/);
+  assert.match(runbook, /取り消せない/);
+  assert.match(runbook, /gcloud run services describe/);
+  for (const guidePath of [
+    "docs/operations/deployment.md",
+    "docs/operations/line-weekly-report.md",
+    "infra/terraform/README.md",
+  ]) {
+    const guide = await readFile(guidePath, "utf8");
+    assert.match(guide, /INF-031/, `${guidePath}に旧versionの破棄が必要`);
+    assert.match(guide, /破棄/);
+  }
 
   for (const referrer of [
     "docs/operations/deployment.md",

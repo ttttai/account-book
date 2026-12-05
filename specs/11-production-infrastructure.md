@@ -1,8 +1,8 @@
 # 本番インフラストラクチャ仕様
 
-状態: 実装承認済み（Artifact Registry cleanupの実削除化 review: 2026-12-05-artifact-registry-cleanup）
+状態: 実装承認済み（Secret Manager旧versionの破棄手順 review: 2026-12-05-secret-manager-old-versions）
 
-バージョン: 0.8.0
+バージョン: 0.9.0
 
 最終更新日: 2026-12-05
 
@@ -56,6 +56,10 @@ LINE週次レポート（[`16-line-weekly-report.md`](16-line-weekly-report.md)�
 Artifact Registry cleanupの実削除化（`fix/artifact-registry-cleanup`）として、次を追加する。
 
 - `INF-030`: Artifact Registryのcleanup policyは実削除（dry-runなし）とする。pushから30日を超えたimageを、tagの有無にかかわらず削除する。ただし直近10 versionは経過日数にかかわらず保持する。production CDはすべてのimageへcommit SHAのtagを付けるため、untaggedだけを対象にした削除では保存量が減らない。rollbackに使えるimageは、直近10 versionとpushから30日以内のものに限る。
+
+Secret Manager旧versionの破棄（`fix/secret-manager-old-versions`）として、次を追加する。
+
+- `INF-031`: rotationで無効化したSecret Managerの旧versionは、無効化から7日以上経過し、Cloud Runが新versionだけを参照していることを確認してから破棄（destroy）する。無効化しただけのversionも課金対象であり、無料枠は合計6 versionである。破棄は取り消せないため、人が対象のsecretとversion番号を確認して実行し、Terraformやscriptで自動化しない。
 
 ## 3. 対象構成
 
@@ -249,7 +253,7 @@ Cloud Runが予約する`PORT`をTerraformから上書きしない。`SUPABASE_I
 
 - Terraform source、tfvars example、plan artifact、output、logへsecret payloadを書かない。
 - Secret Manager secret versionはTerraform外で安全な標準入力から追加する。command line argumentへpayloadを直接書かない。
-- Cloud Runのsecret環境変数はversion番号を明示し、rotationは「version追加 → Terraform変数更新 → plan → apply → DB同期 → smoke test → 旧version無効化」の順で行う（`INF-018`）。Cloud Runのtrafficは最新revisionへ向くが、secret参照は`latest`にしない。同一revision内でinstanceごとに許可リストが食い違うこと、旧revisionへのrollbackで許可リストが戻らないこと、レビューなしに本番の認可情報が変わることを防ぐためである。
+- Cloud Runのsecret環境変数はversion番号を明示し、rotationは「version追加 → Terraform変数更新 → plan → apply → DB同期 → smoke test → 旧version無効化」の順で行う（`INF-018`）。無効化した旧versionは、7日以上経過後に破棄する（`INF-031`）。Cloud Runのtrafficは最新revisionへ向くが、secret参照は`latest`にしない。同一revision内でinstanceごとに許可リストが食い違うこと、旧revisionへのrollbackで許可リストが戻らないこと、レビューなしに本番の認可情報が変わることを防ぐためである。
 - runtime service accountへの`roles/secretmanager.secretAccessor`は対象secretだけに付与する。
 - state bucketはpublic access prevention、uniform bucket-level access、versioningを有効にし、`force_destroy = false`と削除防止を設定する。
 - backend credentialはApplication Default Credentialsまたはservice account impersonationを使う。service account key JSONを作成・保存しない。
@@ -281,6 +285,7 @@ Cloud Runの恒久URLはservice作成後に確定するため、初回だけ「�
 - Cloud Runはrequest-based billingかつmin 0とし、無通信時の常時instance費用を避ける。
 - max 3で意図しないscale outを制限する。
 - Artifact Registry cleanup policyで、pushから30日を超えたimageをtagの有無にかかわらず削除し、直近10 versionは常に保持する（`INF-030`）。Cloud Runが配信中のrevisionは最新のdeployであり、直近10 versionに含まれるため削除されない。古いimageへrollbackした場合、そのimageは30日を超えた時点で削除対象になりうるため、rollbackは一時的な措置とし、修正を新しいimageとしてdeployし直す。
+- Secret Managerは、有効・無効を問わず破棄していないversionの数で課金される。無効化した旧versionを7日以上経過後に破棄し、保存するversionを無料枠（合計6 version）以内に保つ（`INF-031`）。
 - billing budgetは通知であり、課金を停止するhard capではない。異常時はCloud Run停止、billing無効化、または別途spend capを人が判断する。
 - Terraform stateはGCS object versioningで復旧可能にする。
 - DBは`D-008`どおり自動backupをMVP必須にせず、高risk migration前のmanual dump、logical delete、CSV exportを使う。Terraform stateのversioningはDB backupとは別目的である。
@@ -362,6 +367,10 @@ Artifact Registry cleanupの実削除化（`INF-030`）:
 
 - `AC-INF-001-36`: `infra/terraform/bootstrap/main.tf`のArtifact Registry repositoryが、`cleanup_policy_dry_run = false`、`tag_state = "ANY"`かつ`older_than = "2592000s"`の削除policy、`keep_count = 10`の保持policyを宣言し、`tag_state = "UNTAGGED"`だけを対象にした削除policyを持たない。`infra/terraform/README.md`と`docs/operations/deployment.md`が、rollbackに使えるimageの範囲を記載している。architecture testで検証できる。
 
+Secret Manager旧versionの破棄（`INF-031`）:
+
+- `AC-INF-001-37`: `docs/operations/allowed-google-emails.md`が、無効化から7日以上経過した旧versionを破棄する手順を、参照中のversionの確認と`gcloud secrets versions destroy`の実行できる形のcommand、破棄が取り消せないことの注意とともに記載している。`infra/terraform/README.md`、`docs/operations/deployment.md`、`docs/operations/line-weekly-report.md`のrotation手順が旧versionの破棄に言及している。architecture testで検証できる。
+
 ## 10. worktree境界
 
 本変更は専用worktreeと`feat/terraform-cloud-run`ブランチで行う。競合を避けるため、変更を次へ限定する。
@@ -408,3 +417,7 @@ dependency追加、migration番号、共通UI、routeは本変更で予約しな
 ### 10.5 Artifact Registry cleanupの実削除化（`INF-030`）
 
 `fix/artifact-registry-cleanup`ブランチでは、`infra/terraform/bootstrap/main.tf`のArtifact Registry repository、`tests/architecture/terraform-foundation.test.mjs`、`infra/terraform/README.md`、`docs/operations/deployment.md`、本仕様とそのレビューだけを変更する。`src/**`、`supabase/migrations/**`、`infra/terraform/environments/**`、workflow、`package.json`とlockfileは変更しない。`terraform apply`と本番imageの削除は行わない。
+
+### 10.6 Secret Manager旧versionの破棄（`INF-031`）
+
+`fix/secret-manager-old-versions`ブランチでは、`docs/operations/allowed-google-emails.md`、`docs/operations/deployment.md`、`docs/operations/line-weekly-report.md`、`infra/terraform/README.md`、`tests/architecture/allowed-google-emails-rotation.test.mjs`、本仕様とそのレビューだけを変更する。`src/**`、`supabase/migrations/**`、`infra/terraform/**/*.tf`、`scripts/**`、workflow、`package.json`とlockfileは変更しない。本番のsecret versionの破棄は行わない。

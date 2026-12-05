@@ -247,7 +247,7 @@ apply後、最低限次を手動確認する。
 
 - 一時停止: `line_weekly_report.paused = true`にしてplan → apply。Consoleやgcloudでpauseすると次のapplyで再開されるため使わない。
 - 完全無効化: `line_weekly_report`を削除（`null`）してplan → apply。環境変数とjobが消え、アプリは404でfail closedに戻る。secret containerとscheduler SAは`bootstrap`に残るが、費用も挙動への影響もない。
-- secret rotation: 新versionを標準入力で追加 → `line_weekly_report`の該当versionを更新 → plan → apply → 動作確認 → 旧version無効化。
+- secret rotation: 新versionを標準入力で追加 → `line_weekly_report`の該当versionを更新 → plan → apply → 動作確認 → 旧version無効化 → 7日以上経過後に旧versionを破棄（`INF-031`）。
 - jobのURL・OIDC audience・`LINE_WEEKLY_REPORT_JOB_AUDIENCE`は`site_url`から導出した同じ値であり、個別に設定しない。`site_url`を変えると3つが同時に変わる。
 - Cloud Runは公開invokerのため、scheduler SAへ`roles/run.invoker`を付けない。呼び出しの認可はアプリのOIDC検証が行う。
 
@@ -276,6 +276,7 @@ Terraformの固定構成を変更する場合:
 3. applyしてCloud Runの新revisionを作る。secret参照は番号固定のため、version追加だけでは反映されない。
 4. `scripts/rotate-allowed-google-emails.sh sync-db <version>`で本番DBの許可テーブルを同じversionから同期する。
 5. Google OAuthをスモークテストし、問題がなければ旧versionを無効化する。即時削除はしない。
+6. 無効化から7日以上経過した旧versionを破棄する（`INF-031`）。無効化しただけのversionも課金対象で、無料枠は合計6 versionである。
 
 ## ロールバック
 
