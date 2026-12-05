@@ -77,7 +77,24 @@ test("Artifact Registry、budget、keyなしruntime・deploy identityを宣言�
     /resource\s+"google_artifact_registry_repository"\s+"app"/,
   );
   assert.match(bootstrap, /format\s*=\s*"DOCKER"/);
-  assert.match(bootstrap, /cleanup_policy_dry_run\s*=\s*true/);
+  // tag付きimageも30日超で実削除し、直近10 versionは保持する(INF-030)
+  assert.match(bootstrap, /cleanup_policy_dry_run\s*=\s*false/);
+  assert.match(
+    bootstrap,
+    /action\s*=\s*"DELETE"\s*condition\s*\{\s*tag_state\s*=\s*"ANY"\s*older_than\s*=\s*"2592000s"/,
+  );
+  assert.doesNotMatch(bootstrap, /tag_state\s*=\s*"UNTAGGED"/);
+  assert.match(
+    bootstrap,
+    /action\s*=\s*"KEEP"\s*most_recent_versions\s*\{\s*keep_count\s*=\s*10/,
+  );
+
+  const terraformReadme = await read("infra/terraform/README.md");
+  const deploymentGuide = await read("docs/operations/deployment.md");
+  for (const guide of [terraformReadme, deploymentGuide]) {
+    assert.match(guide, /直近10 version/);
+    assert.match(guide, /30日/);
+  }
   assert.match(bootstrap, /resource\s+"google_billing_budget"\s+"monthly"/);
   assert.match(bootstrap, /billing_account\s*=\s*var\.billing_account_id/);
 

@@ -1,10 +1,10 @@
 # 本番インフラストラクチャ仕様
 
-状態: 実装承認済み（脆弱性自動検知の追加分 review: 2026-12-03-codeql-security-scanning）
+状態: 実装承認済み（Artifact Registry cleanupの実削除化 review: 2026-12-05-artifact-registry-cleanup）
 
-バージョン: 0.7.0
+バージョン: 0.8.0
 
-最終更新日: 2026-12-03
+最終更新日: 2026-12-05
 
 ## 1. 目的
 
@@ -52,6 +52,10 @@ LINE週次レポート（[`16-line-weekly-report.md`](16-line-weekly-report.md)�
 - `INF-027`: GitHubリポジトリの設定で、Dependabot alerts、Dependabot security updates、secret scanning、push protectionを有効にする。これらはGit管理外のリポジトリ設定であり、有効化と状態確認の手順を`docs/operations/security-scanning.md`へ記録する。定期的なversion更新（`.github/dependabot.yml`）とprivate vulnerability reportingは追加しない。Dependabotが作成するPRも、人間が差分を確認して手動でmergeする。
 - `INF-028`: 専用workflow `.github/workflows/codeql.yml`でCodeQLのcode scanningを実行する。対象言語は`javascript-typescript`と`actions`とし、依存のinstallやアプリのbuildを行わずに解析する（`build-mode: none`）。`main`へのpush、`main`向けのpull request、週1回のschedule、手動で実行する。workflowの既定権限は`contents: read`とし、解析jobだけに結果uploadのための`security-events: write`を追加する。それ以外の書き込み権限、secret、GCPの資格情報を参照せず、`pull_request_target`を使わない。外部Actionは完全なcommit SHAへ固定する（`NFR-MNT-009`）。
 - `INF-029`: 検知結果はGitHubのSecurityタブで確認し、確認・修正・却下の手順を`docs/operations/security-scanning.md`へ記録する。未修正の脆弱性の詳細（該当箇所、再現方法、検知されたsecretの値）は公開Issue、PR本文、commit messageへ書かない。
+
+Artifact Registry cleanupの実削除化（`fix/artifact-registry-cleanup`）として、次を追加する。
+
+- `INF-030`: Artifact Registryのcleanup policyは実削除（dry-runなし）とする。pushから30日を超えたimageを、tagの有無にかかわらず削除する。ただし直近10 versionは経過日数にかかわらず保持する。production CDはすべてのimageへcommit SHAのtagを付けるため、untaggedだけを対象にした削除では保存量が減らない。rollbackに使えるimageは、直近10 versionとpushから30日以内のものに限る。
 
 ## 3. 対象構成
 
@@ -276,7 +280,7 @@ Cloud Runの恒久URLはservice作成後に確定するため、初回だけ「�
 
 - Cloud Runはrequest-based billingかつmin 0とし、無通信時の常時instance費用を避ける。
 - max 3で意図しないscale outを制限する。
-- Artifact Registry cleanup policyで、直近の一定数を残して古いuntagged imageを削除する。dry-runを既定とし、実削除へ変更する前に対象を確認する。
+- Artifact Registry cleanup policyで、pushから30日を超えたimageをtagの有無にかかわらず削除し、直近10 versionは常に保持する（`INF-030`）。Cloud Runが配信中のrevisionは最新のdeployであり、直近10 versionに含まれるため削除されない。古いimageへrollbackした場合、そのimageは30日を超えた時点で削除対象になりうるため、rollbackは一時的な措置とし、修正を新しいimageとしてdeployし直す。
 - billing budgetは通知であり、課金を停止するhard capではない。異常時はCloud Run停止、billing無効化、または別途spend capを人が判断する。
 - Terraform stateはGCS object versioningで復旧可能にする。
 - DBは`D-008`どおり自動backupをMVP必須にせず、高risk migration前のmanual dump、logical delete、CSV exportを使う。Terraform stateのversioningはDB backupとは別目的である。
@@ -354,6 +358,10 @@ LINE週次レポート向け（`INF-019`〜`INF-021`。`AC-INF-001-21`〜`AC-INF
 - `AC-INF-001-34`: `.github/workflows/codeql.yml`が、`main`へのpush・`main`向けpull request・週次schedule・手動で起動し、`javascript-typescript`と`actions`を`build-mode: none`で解析する。workflowの既定権限は`contents: read`で、書き込み権限は解析jobの`security-events: write`だけである。secretとGCPの資格情報を参照せず、`pull_request_target`を使わず、外部Actionをすべて完全なcommit SHAへ固定している。architecture testで検証できる。
 - `AC-INF-001-35`: `docs/operations/security-scanning.md`が、Dependabot alerts、Dependabot security updates、secret scanning、push protection、CodeQLの役割、実行できる形の状態確認command、検知後の対応手順（詳細を公開Issueへ書かないこと、PRのmergeは人間が手動で行うこと）を記載し、root `README.md`の運用ドキュメント一覧から参照されている。
 
+Artifact Registry cleanupの実削除化（`INF-030`）:
+
+- `AC-INF-001-36`: `infra/terraform/bootstrap/main.tf`のArtifact Registry repositoryが、`cleanup_policy_dry_run = false`、`tag_state = "ANY"`かつ`older_than = "2592000s"`の削除policy、`keep_count = 10`の保持policyを宣言し、`tag_state = "UNTAGGED"`だけを対象にした削除policyを持たない。`infra/terraform/README.md`と`docs/operations/deployment.md`が、rollbackに使えるimageの範囲を記載している。architecture testで検証できる。
+
 ## 10. worktree境界
 
 本変更は専用worktreeと`feat/terraform-cloud-run`ブランチで行う。競合を避けるため、変更を次へ限定する。
@@ -396,3 +404,7 @@ dependency追加、migration番号、共通UI、routeは本変更で予約しな
 ### 10.4 脆弱性の自動検知（`INF-027`〜`INF-029`）
 
 `ci/codeql-security-scanning`ブランチでは、`.github/workflows/codeql.yml`、`tests/architecture/security-scanning.test.mjs`、`docs/operations/security-scanning.md`、root `README.md`の運用ドキュメント一覧、本仕様とそのレビューだけを変更する。`src/**`、`supabase/migrations/**`、`infra/terraform/**`、`ci.yml`、`deploy-production.yml`、`package.json`とlockfileは変更しない。`INF-027`のリポジトリ設定はGit管理外であり、本ブランチのmergeとは独立に有効化する。
+
+### 10.5 Artifact Registry cleanupの実削除化（`INF-030`）
+
+`fix/artifact-registry-cleanup`ブランチでは、`infra/terraform/bootstrap/main.tf`のArtifact Registry repository、`tests/architecture/terraform-foundation.test.mjs`、`infra/terraform/README.md`、`docs/operations/deployment.md`、本仕様とそのレビューだけを変更する。`src/**`、`supabase/migrations/**`、`infra/terraform/environments/**`、workflow、`package.json`とlockfileは変更しない。`terraform apply`と本番imageの削除は行わない。
