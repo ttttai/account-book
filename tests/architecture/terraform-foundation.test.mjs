@@ -55,7 +55,7 @@ test("bootstrapで必要APIと削除保護したremote stateを宣言する", as
     "storage.googleapis.com",
     "sts.googleapis.com",
   ]) {
-    assert.match(bootstrap, new RegExp(service.replaceAll(".", "\\.")));
+    assert.ok(bootstrap.includes(service), `${service}の有効化が必要`);
   }
 
   assert.match(
@@ -259,7 +259,7 @@ test("Terraform生成物と実値をGit管理から除外する", async () => {
     "*_override.tf",
     "gha-creds-*.json",
   ]) {
-    assert.match(gitignore, new RegExp(pattern.replaceAll("*", "\\*")));
+    assert.ok(gitignore.includes(pattern), `.gitignoreに${pattern}が必要`);
   }
   assert.match(gitignore, /!.*\.example/);
   assert.doesNotMatch(gitignore, /^\.terraform\.lock\.hcl$|^\*\.hcl$/m);
@@ -274,7 +274,10 @@ test("Terraform生成物と実値をGit管理から除外する", async () => {
     "*_override.tf",
     "gha-creds-*.json",
   ]) {
-    assert.match(dockerignore, new RegExp(pattern.replaceAll("*", "\\*")));
+    assert.ok(
+      dockerignore.includes(pattern),
+      `.dockerignoreに${pattern}が必要`,
+    );
   }
 });
 

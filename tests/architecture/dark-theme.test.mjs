@@ -159,11 +159,14 @@ function readDeclarations(block) {
     .trim();
 }
 
+// 文字列を正規表現へ埋め込めるよう、メタ文字をすべてエスケープする
+function escapeRegExp(text) {
+  return text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+}
+
 // ブロック内のcustom property値を読む
 function readToken(block, token) {
-  const match = block.match(
-    new RegExp(`${token.replace(/-/g, "\\-")}:\\s*([^;]+);`),
-  );
+  const match = block.match(new RegExp(`${escapeRegExp(token)}:\\s*([^;]+);`));
   assert.ok(match, `${token}の定義が必要`);
   return match[1].trim();
 }
