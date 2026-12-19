@@ -12,6 +12,7 @@ import {
 } from "../domain/analytics-jpy";
 import { formatAnalyticsMonth } from "../domain/analytics-month";
 import { analyticsPresetStart } from "../domain/analytics-details-input";
+import { createAnalyticsCategoryHistoryUrl } from "../domain/analytics-history-link";
 import { AnalyticsCategoryChart } from "./analytics-category-chart";
 import { AnalyticsMemberPicker } from "./analytics-member-picker";
 
@@ -216,6 +217,16 @@ export function AnalyticsOverview({
     data.scope === "group"
       ? "グループ全体"
       : `${data.selectedMemberLabel ?? currentMembership?.displayName ?? "自分"}`;
+  // 履歴でも分析と同じ対象の支出額を見られるよう、自分・指定メンバー対象は支出した人で絞り込む (AC-ANA-019-1)
+  const historyMemberId =
+    data.scope === "self"
+      ? currentMembership?.membershipId
+      : data.scope === "member"
+        ? data.selectedMemberId
+        : undefined;
+  // 対象メンバーを特定できないときは、金額と一致しない履歴へ誘導しないようリンクにしない
+  const canLinkCategoryHistory =
+    data.scope === "group" || historyMemberId !== undefined;
   const calendarUrl = `${groupBase}?month=${data.month}&scope=${data.scope === "member" && data.selectedMemberId ? `member&member=${data.selectedMemberId}` : data.scope}`;
 
   return (
@@ -282,12 +293,23 @@ export function AnalyticsOverview({
         <section className={styles["analytics-category"]}>
           <AnalyticsCategoryChart
             heading="支出カテゴリ"
+            {...(canLinkCategoryHistory ? { hint: "タップで履歴を表示" } : {})}
             items={data.expenseByCategory.map((category) => ({
               key: category.categoryId,
               name: category.name,
               color: category.color,
               amountMinor: category.amountMinor,
               sharePercent: category.sharePercent,
+              ...(canLinkCategoryHistory
+                ? {
+                    href: createAnalyticsCategoryHistoryUrl({
+                      groupId: data.group.id,
+                      month: data.month,
+                      categoryId: category.categoryId,
+                      ...(historyMemberId ? { memberId: historyMemberId } : {}),
+                    }),
+                  }
+                : {}),
             }))}
             listLabel="支出カテゴリの内訳"
           />

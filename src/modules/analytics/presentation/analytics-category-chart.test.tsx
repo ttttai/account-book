@@ -58,6 +58,76 @@ afterEach(() => {
 });
 
 describe("AnalyticsCategoryChart", () => {
+  it("hrefを持つ行は行全体が履歴へのリンクで、両方の表示形式で同じリンク先を持つ (AC-ANA-019-1, AC-ANA-019-2)", () => {
+    renderChart(
+      ITEMS.map((item) => ({ ...item, href: `/history?category=${item.key}` })),
+    );
+    const list = screen.getByRole("list", { name: "支出カテゴリの内訳" });
+    const hrefs = () =>
+      within(list)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href"));
+
+    expect(hrefs()).toEqual([
+      "/history?category=food",
+      "/history?category=home",
+      "/history?category=transport",
+    ]);
+    // リンク名は名称・金額・構成比のままで、遷移の印は読み上げない
+    const food = within(list).getByRole("link", {
+      name: /^食費\s*￥6,000\s*60%$/,
+    });
+    expect(
+      food
+        .querySelector("[data-category-chevron]")
+        ?.getAttribute("aria-hidden"),
+    ).toBe("true");
+    // 行の中身はすべてリンクの内側にあり、行全体がタップ領域になる
+    for (const row of within(list).getAllByRole("listitem")) {
+      expect(row.children).toHaveLength(1);
+      expect(row.firstElementChild?.tagName).toBe("A");
+    }
+
+    fireEvent.click(screen.getByRole("button", { name: "棒グラフ" }));
+
+    expect(hrefs()).toEqual([
+      "/history?category=food",
+      "/history?category=home",
+      "/history?category=transport",
+    ]);
+    expect(food.querySelector("[data-analytics-bar]")).not.toBeNull();
+  });
+
+  it("説明文を渡したときだけ見出しの直下に表示する (AC-ANA-019-2)", () => {
+    const { container } = render(
+      <AnalyticsCategoryChart
+        heading="支出カテゴリ"
+        hint="タップで履歴を表示"
+        items={ITEMS}
+        listLabel="支出カテゴリの内訳"
+      />,
+    );
+
+    const hint = screen.getByText("タップで履歴を表示");
+    // 見出しと同じ列に置き、切替ボタンの行の高さに収める
+    expect(hint.previousElementSibling?.tagName).toBe("H3");
+    expect(hint.parentElement?.parentElement).toBe(
+      container.querySelector('[class*="analytics-chart-header"]'),
+    );
+    expect(hint.getAttribute("aria-hidden")).toBeNull();
+    cleanup();
+
+    renderChart();
+    expect(screen.queryByText("タップで履歴を表示")).toBeNull();
+  });
+
+  it("hrefを持たない行はリンクにせず、遷移の印も出さない (AC-ANA-019-3)", () => {
+    const { container } = renderChart();
+
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    expect(container.querySelector("[data-category-chevron]")).toBeNull();
+  });
+
   it("初期表示は円グラフで、扇形は金額のある項目だけをカテゴリ色tokenで描く (AC-ANA-014-1、AC-ANA-014-2)", () => {
     const { container } = renderChart();
 

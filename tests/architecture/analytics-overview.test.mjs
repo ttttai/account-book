@@ -343,8 +343,12 @@ test("カテゴリ別支出は円グラフ既定でclient側だけで横棒へ�
   // 切替はClient Componentのローカル状態だけで行い、遷移・再取得を伴わない
   assert.match(chart, /^"use client";/m);
   assert.match(chart, /useState<AnalyticsCategoryChartMode>\("pie"\)/);
-  assert.doesNotMatch(chart, /next\/link|next\/form|next\/navigation/);
-  assert.doesNotMatch(chart, /href=|<form|localStorage/);
+  // next/linkは一覧の行から履歴への遷移（ANA-019）だけに使う。切替はbuttonのままrouter・formを使わない
+  assert.doesNotMatch(chart, /next\/form|next\/navigation/);
+  assert.doesNotMatch(chart, /<form|localStorage/);
+  assert.equal(chart.match(/<Link\b/g)?.length, 1);
+  assert.match(chart, /onClick=\{\(\) => setMode\("pie"\)\}\s+type="button"/);
+  assert.match(chart, /onClick=\{\(\) => setMode\("bar"\)\}\s+type="button"/);
   assert.match(chart, /aria-label="支出カテゴリの表示形式"/);
   assert.match(chart, /aria-pressed=/);
   assert.match(chart, /aria-hidden="true"/);
@@ -579,4 +583,62 @@ test("詳細分析はカテゴリ・月別推移を常時表示し、メンバ�
     moduleCss,
     /i\[data-trend-bar="savings"\] \{[^}]*background:\s*var\(--accent-surface\);/,
   );
+});
+
+test("支出カテゴリの行は44px以上のリンクで履歴へ遷移する (ANA-019, AC-ANA-019-1〜AC-ANA-019-3)", async () => {
+  const moduleCss = await read(
+    "src/modules/analytics/presentation/analytics.module.css",
+  );
+  const chart = await read(
+    "src/modules/analytics/presentation/analytics-category-chart.tsx",
+  );
+  const overview = await read(
+    "src/modules/analytics/presentation/analytics-overview.tsx",
+  );
+  const details = await read(
+    "src/modules/analytics/presentation/analytics-details.tsx",
+  );
+  const requirements = await read("specs/01-product-requirements.md");
+  const specification = await read("specs/12-analytics-and-reporting.md");
+  const useCases = await read("specs/02-use-cases.md");
+  const review = await read(
+    "specs/reviews/2026-12-19-analytics-category-history-link.md",
+  );
+
+  assert.match(requirements, /^- `ANA-019`/m);
+  assert.match(specification, /^### 5\.6 支出カテゴリから履歴への遷移/m);
+  for (const id of ["AC-ANA-019-1", "AC-ANA-019-2", "AC-ANA-019-3"]) {
+    assert.match(useCases, new RegExp(`^- \\\`${id}\\\``, "m"));
+    assert.match(review, new RegExp(id));
+  }
+  assert.match(review, /^状態: (承認済み|実装確認済み)$/m);
+
+  // 行全体をタップ領域にし、高さ44px以上を確保する
+  const link = moduleCss.match(/\.analytics-category-link\s*\{([^}]*)\}/s)?.[1];
+  assert.ok(link, ".analytics-category-linkの規則が必要です");
+  assert.match(link, /min-height:\s*44px;/);
+  assert.match(chart, /analytics-category-link/);
+  // 押せる行であることを、説明文・区切り線・accent色の印で示す。色はtokenだけを使う
+  const affordanceReview = await read(
+    "specs/reviews/2026-12-19-analytics-category-link-affordance.md",
+  );
+  assert.match(affordanceReview, /^状態: (承認済み|実装確認済み)$/m);
+  assert.match(affordanceReview, /AC-ANA-019-2/);
+  assert.match(
+    moduleCss,
+    /\.analytics-category-list\[data-category-links\] > li \{[^}]*border-top:\s*1px solid var\(--border\);/s,
+  );
+  const chevron = moduleCss.match(
+    /\.analytics-category-chevron\s*\{([^}]*)\}/s,
+  )?.[1];
+  assert.ok(chevron, ".analytics-category-chevronの規則が必要です");
+  assert.match(chevron, /color:\s*var\(--accent\);/);
+  const hint = moduleCss.match(/\.analytics-chart-hint\s*\{([^}]*)\}/s)?.[1];
+  assert.ok(hint, ".analytics-chart-hintの規則が必要です");
+  assert.match(hint, /color:\s*var\(--muted\);/);
+  assert.match(overview, /hint: "タップで履歴を表示"/);
+  assert.doesNotMatch(details, /hint=/);
+  // URLは分析moduleの純関数で組み立て、概要分析だけが渡す
+  assert.match(overview, /createAnalyticsCategoryHistoryUrl/);
+  assert.doesNotMatch(details, /createAnalyticsCategoryHistoryUrl|href:/);
 });

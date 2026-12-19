@@ -286,6 +286,24 @@
   white-space: nowrap;
 }
 
+.analytics-chart-title {
+  display: grid;
+  min-width: 0;
+  gap: 0.1rem;
+}
+
+/* 行が押せることを伝える説明文。見出しの直下に1行で置く (AC-ANA-019-2) */
+.analytics-chart-hint {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* 表示形式の切替。選択中はaria-pressedで示し、色だけに依存しない (AC-ANA-014-3) */
 .analytics-chart-toggle {
   display: inline-flex;
@@ -317,6 +335,13 @@
 .analytics-chart-toggle button[aria-pressed="true"] {
   color: var(--accent);
   background: var(--accent-soft);
+}
+
+/* 320pxでも見出し直下の説明文を省略せず切替と同じ行に収めるため、切替の左右余白を詰める (AC-ANA-019-2) */
+@media (max-width: 360px) {
+  .analytics-chart-toggle button {
+    padding: 0 0.5rem;
+  }
 }
 
 .analytics-chart-body {
@@ -360,6 +385,49 @@
   display: grid;
   min-width: 0;
   gap: 0.25rem;
+}
+
+/* リンクの行は44px以上のタップ領域を持つため、行間を詰めて一覧が伸びすぎないようにする (AC-ANA-019-2) */
+.analytics-category-list[data-category-links] {
+  gap: 0;
+}
+
+/* 区切り線で行を独立したリスト項目として見せ、押せる行であることを伝える (AC-ANA-019-2) */
+.analytics-category-list[data-category-links] > li {
+  border-top: 1px solid var(--border);
+}
+
+/* 行全体を履歴へのリンクにする。左右へ少し広げ、押下の背景が文字に接しないようにする (AC-ANA-019-2) */
+.analytics-category-link {
+  display: grid;
+  min-width: 0;
+  min-height: 44px;
+  margin-inline: -0.4rem;
+  padding: 0.3rem 0.4rem;
+  align-content: center;
+  gap: 0.25rem;
+  border-radius: 0.6rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.analytics-category-link:active {
+  background: var(--accent-soft);
+}
+
+@media (hover: hover) {
+  .analytics-category-link:hover {
+    background: var(--accent-soft);
+  }
+}
+
+/* 遷移の印はアプリのリンクと同じaccent色で、金額より大きく示す (AC-ANA-019-2) */
+.analytics-category-chevron {
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 /* 1カテゴリ1行。名称だけを省略し、金額と構成比は折り返さない (AC-ANA-014-4) */
