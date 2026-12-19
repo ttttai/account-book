@@ -141,7 +141,8 @@ describe("AnalyticsOverview", () => {
     for (const row of rows) {
       const paragraphs = row.querySelectorAll("p");
       expect(paragraphs).toHaveLength(1);
-      expect(paragraphs[0]?.textContent).toMatch(/￥[\d,]+\d+%$/);
+      // 末尾の「›」は履歴への遷移の印（aria-hidden）(AC-ANA-019-2)
+      expect(paragraphs[0]?.textContent).toMatch(/￥[\d,]+\d+%›$/);
     }
     // 既定は円グラフで、扇形は装飾。値の唯一の伝達手段にしない (AC-ANA-014-1)
     expect(
@@ -431,6 +432,39 @@ describe("AnalyticsOverview", () => {
         .getByRole("link", { name: "2026年8月を表示" })
         .getAttribute("href"),
     ).toBe(`${base}?month=2026-08&scope=member&member=${MEMBER_D}`);
+  });
+
+  it("支出カテゴリの行は同じ月・カテゴリ・集計対象で絞り込んだ履歴へのリンクになる (AC-ANA-019-1)", () => {
+    const base = `/groups/${GROUP_ID}/history?month=2026-09&type=expense&category=30000000-0000-4000-8000-000000000001`;
+    const foodHref = () =>
+      within(screen.getByRole("list", { name: "支出カテゴリの内訳" }))
+        .getByRole("link", { name: /食費/ })
+        .getAttribute("href");
+
+    render(<AnalyticsOverview data={createData()} />);
+    expect(foodHref()).toBe(base);
+    expect(
+      within(
+        screen.getByRole("list", { name: "支出カテゴリの内訳" }),
+      ).getAllByRole("link"),
+    ).toHaveLength(7);
+    cleanup();
+
+    // 自分対象は操作者自身のmembershipで「支出した人」を絞り込む
+    render(<AnalyticsOverview data={createData({ scope: "self" })} />);
+    expect(foodHref()).toBe(`${base}&member=${SELF.membershipId}`);
+    cleanup();
+
+    render(
+      <AnalyticsOverview
+        data={createData({
+          scope: "member",
+          selectedMemberId: MEMBER_B,
+          selectedMemberLabel: "利用者B",
+        })}
+      />,
+    );
+    expect(foodHref()).toBe(`${base}&member=${MEMBER_B}`);
   });
 
   it("ホームカレンダーと履歴へ同じ月で移動できる", () => {

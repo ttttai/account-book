@@ -362,6 +362,42 @@
   gap: 0.25rem;
 }
 
+/* リンクの行は44px以上のタップ領域を持つため、行間を詰めて一覧が伸びすぎないようにする (AC-ANA-019-2) */
+.analytics-category-list[data-category-links] {
+  gap: 0;
+}
+
+/* 行全体を履歴へのリンクにする。左右へ少し広げ、押下の背景が文字に接しないようにする (AC-ANA-019-2) */
+.analytics-category-link {
+  display: grid;
+  min-width: 0;
+  min-height: 44px;
+  margin-inline: -0.4rem;
+  padding: 0.3rem 0.4rem;
+  align-content: center;
+  gap: 0.25rem;
+  border-radius: 0.6rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.analytics-category-link:active {
+  background: var(--accent-soft);
+}
+
+@media (hover: hover) {
+  .analytics-category-link:hover {
+    background: var(--accent-soft);
+  }
+}
+
+.analytics-category-chevron {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+}
+
 /* 1カテゴリ1行。名称だけを省略し、金額と構成比は折り返さない (AC-ANA-014-4) */
 .analytics-category-head {
   display: flex;
