@@ -293,6 +293,7 @@ export function AnalyticsOverview({
         <section className={styles["analytics-category"]}>
           <AnalyticsCategoryChart
             heading="支出カテゴリ"
+            {...(canLinkCategoryHistory ? { hint: "タップで履歴を表示" } : {})}
             items={data.expenseByCategory.map((category) => ({
               key: category.categoryId,
               name: category.name,

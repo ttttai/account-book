@@ -443,6 +443,8 @@ describe("AnalyticsOverview", () => {
 
     render(<AnalyticsOverview data={createData()} />);
     expect(foodHref()).toBe(base);
+    // 押せる行であることを見出し直下の説明文でも伝える (AC-ANA-019-2)
+    expect(screen.getByText("タップで履歴を表示")).toBeTruthy();
     expect(
       within(
         screen.getByRole("list", { name: "支出カテゴリの内訳" }),

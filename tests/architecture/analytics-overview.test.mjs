@@ -618,6 +618,26 @@ test("支出カテゴリの行は44px以上のリンクで履歴へ遷移する 
   assert.ok(link, ".analytics-category-linkの規則が必要です");
   assert.match(link, /min-height:\s*44px;/);
   assert.match(chart, /analytics-category-link/);
+  // 押せる行であることを、説明文・区切り線・accent色の印で示す。色はtokenだけを使う
+  const affordanceReview = await read(
+    "specs/reviews/2026-12-19-analytics-category-link-affordance.md",
+  );
+  assert.match(affordanceReview, /^状態: (承認済み|実装確認済み)$/m);
+  assert.match(affordanceReview, /AC-ANA-019-2/);
+  assert.match(
+    moduleCss,
+    /\.analytics-category-list\[data-category-links\] > li \{[^}]*border-top:\s*1px solid var\(--border\);/s,
+  );
+  const chevron = moduleCss.match(
+    /\.analytics-category-chevron\s*\{([^}]*)\}/s,
+  )?.[1];
+  assert.ok(chevron, ".analytics-category-chevronの規則が必要です");
+  assert.match(chevron, /color:\s*var\(--accent\);/);
+  const hint = moduleCss.match(/\.analytics-chart-hint\s*\{([^}]*)\}/s)?.[1];
+  assert.ok(hint, ".analytics-chart-hintの規則が必要です");
+  assert.match(hint, /color:\s*var\(--muted\);/);
+  assert.match(overview, /hint: "タップで履歴を表示"/);
+  assert.doesNotMatch(details, /hint=/);
   // URLは分析moduleの純関数で組み立て、概要分析だけが渡す
   assert.match(overview, /createAnalyticsCategoryHistoryUrl/);
   assert.doesNotMatch(details, /createAnalyticsCategoryHistoryUrl|href:/);

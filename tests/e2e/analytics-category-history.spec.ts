@@ -29,6 +29,8 @@ test("E2E-017 分析の支出カテゴリをタップすると同じ月・カテ
     name: "支出カテゴリの内訳",
   });
   const foodRow = categoryList.getByRole("link", { name: /食費/ });
+  // 押せる行であることを見出し直下の説明文で伝える (AC-ANA-019-2)
+  await expect(memberPage.getByText("タップで履歴を表示")).toBeVisible();
   // 行全体が44px以上のタップ領域になる (AC-ANA-019-2)
   const box = await foodRow.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);

@@ -98,6 +98,29 @@ describe("AnalyticsCategoryChart", () => {
     expect(food.querySelector("[data-analytics-bar]")).not.toBeNull();
   });
 
+  it("説明文を渡したときだけ見出しの直下に表示する (AC-ANA-019-2)", () => {
+    const { container } = render(
+      <AnalyticsCategoryChart
+        heading="支出カテゴリ"
+        hint="タップで履歴を表示"
+        items={ITEMS}
+        listLabel="支出カテゴリの内訳"
+      />,
+    );
+
+    const hint = screen.getByText("タップで履歴を表示");
+    // 見出しと同じ列に置き、切替ボタンの行の高さに収める
+    expect(hint.previousElementSibling?.tagName).toBe("H3");
+    expect(hint.parentElement?.parentElement).toBe(
+      container.querySelector('[class*="analytics-chart-header"]'),
+    );
+    expect(hint.getAttribute("aria-hidden")).toBeNull();
+    cleanup();
+
+    renderChart();
+    expect(screen.queryByText("タップで履歴を表示")).toBeNull();
+  });
+
   it("hrefを持たない行はリンクにせず、遷移の印も出さない (AC-ANA-019-3)", () => {
     const { container } = renderChart();
 

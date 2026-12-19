@@ -26,6 +26,8 @@ export type AnalyticsCategoryChartMode = "pie" | "bar";
 
 type AnalyticsCategoryChartProps = Readonly<{
   heading: string;
+  /** 見出しの直下に添える補足。行がリンクであることを伝える説明に使う (AC-ANA-019-2) */
+  hint?: string;
   listLabel: string;
   items: readonly AnalyticsCategoryChartItem[];
 }>;
@@ -53,6 +55,7 @@ function CategoryRowBody({
 // カテゴリ別支出を円グラフ（既定）と横棒グラフで切り替えて表示する。切替は画面内の状態だけで行い、遷移や再取得を伴わない (AC-ANA-014-1)
 export function AnalyticsCategoryChart({
   heading,
+  hint,
   listLabel,
   items,
 }: AnalyticsCategoryChartProps) {
@@ -71,7 +74,13 @@ export function AnalyticsCategoryChart({
   return (
     <div className={styles["analytics-chart"]} data-analytics-chart={mode}>
       <div className={styles["analytics-chart-header"]}>
-        <h3>{heading}</h3>
+        {/* 説明文は見出しと同じ列に重ね、切替ボタンの行の高さに収めてカードを伸ばさない (AC-ANA-019-2) */}
+        <div className={styles["analytics-chart-title"]}>
+          <h3>{heading}</h3>
+          {hint ? (
+            <p className={styles["analytics-chart-hint"]}>{hint}</p>
+          ) : null}
+        </div>
         {/* biome-ignore lint/a11y/useSemanticElements: 表示形式のボタン群はform制御ではないため、fieldsetではなくARIAのgroupでまとめる */}
         <div
           aria-label="支出カテゴリの表示形式"
